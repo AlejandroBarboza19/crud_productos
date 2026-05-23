@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CRUD Productos</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; background: #f0f2f5; padding: 20px; }
+    h1 { text-align: center; margin-bottom: 20px; color: #333; }
+    .container { max-width: 800px; margin: auto; }
+
+    /* Formulario */
+    .card { background: #fff; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 6px rgba(0,0,0,.1); }
+    .card h2 { margin-bottom: 12px; font-size: 1rem; color: #555; }
+    .form-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    input[type="text"], input[type="number"] {
+      flex: 1; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: .9rem;
+    }
+    button {
+      padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: .9rem; color: #fff;
+    }
+    .btn-green  { background: #28a745; }
+    .btn-blue   { background: #007bff; }
+    .btn-red    { background: #dc3545; }
+    .btn-orange { background: #fd7e14; }
+    button:hover { opacity: .85; }
+
+    /* Tabla */
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #eee; font-size: .9rem; }
+    th { background: #007bff; color: #fff; }
+    tr:hover { background: #f9f9f9; }
+    .actions { display: flex; gap: 6px; }
+
+    /* Mensaje */
+    #msg { text-align: center; margin-bottom: 10px; color: #28a745; font-weight: bold; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Gestión de Productos</h1>
+
+    <!-- Crear / Editar -->
+    <div class="card">
+      <h2 id="form-title">Nuevo Producto</h2>
+      <div class="form-row">
+        <input type="hidden" id="edit-id" />
+        <input type="text"   id="nombre" placeholder="Nombre" />
+        <input type="number" id="precio" placeholder="Precio" />
+        <button class="btn-green" onclick="guardar()">Guardar</button>
+        <button class="btn-blue"  onclick="cancelarEdicion()">Cancelar</button>
+      </div>
+    </div>
+
+    <p id="msg"></p>
+
+    <!-- Tabla -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h2>Productos</h2>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-blue" onclick="cargarProductos()">🔄 Cargar productos</button>
+          <button class="btn-red" onclick="eliminarTodo()">Eliminar todo</button>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>ID</th><th>Nombre</th><th>Precio</th><th>Acciones</th></tr></thead>
+        <tbody id="tabla-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API = '';
+
+    async function cargarProductos() {
+      const res = await fetch(`${API}/ver_productos`);
+      const data = await res.json();
+      const tbody = document.getElementById('tabla-body');
+      tbody.innerHTML = '';
+      data.forEach(p => {
+        tbody.innerHTML += `
+          <tr>
+            <td>${p.id}</td>
+            <td>${p.nombre}</td>
+            <td>$${p.precio}</td>
+            <td class="actions">
+              <button class="btn-orange" onclick="editarProducto(${p.id},'${p.nombre}',${p.precio})">Editar</button>
+              <button class="btn-red"    onclick="eliminarProducto(${p.id})">Eliminar</button>
+            </td>
+          </tr>`;
+      });
+    }
+
+    async function guardar() {
+      const id     = document.getElementById('edit-id').value;
+      const nombre = document.getElementById('nombre').value.trim();
+      const precio = parseInt(document.getElementById('precio').value);
+      if (!nombre || isNaN(precio)) return mostrarMsg('Completa todos los campos', 'red');
+
+      if (id) {
+        // Actualizar
+        await fetch(`${API}/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre, precio })
+        });
+        mostrarMsg('Producto actualizado');
+      } else {
+        // Crear
+        await fetch(`${API}/crear_producto`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre, precio })
+        });
+        mostrarMsg('Producto creado');
+      }
+      cancelarEdicion();
+      cargarProductos();
+    }
+
+    function editarProducto(id, nombre, precio) {
+      document.getElementById('edit-id').value = id;
+      document.getElementById('nombre').value  = nombre;
+      document.getElementById('precio').value  = precio;
+      document.getElementById('form-title').textContent = `Editando producto #${id}`;
+    }
+
+    function cancelarEdicion() {
+      document.getElementById('edit-id').value = '';
+      document.getElementById('nombre').value  = '';
+      document.getElementById('precio').value  = '';
+      document.getElementById('form-title').textContent = 'Nuevo Producto';
+    }
+
+    async function eliminarProducto(id) {
+      if (!confirm(`¿Eliminar producto #${id}?`)) return;
+      await fetch(`${API}/${id}`, { method: 'DELETE' });
+      mostrarMsg('Producto eliminado');
+      cargarProductos();
+    }
+
+    async function eliminarTodo() {
+      if (!confirm('¿Eliminar TODOS los productos?')) return;
+      await fetch(`${API}/eliminar_todo`, { method: 'DELETE' });
+      mostrarMsg('Todos los productos eliminados');
+      cargarProductos();
+    }
+
+    function mostrarMsg(texto, color = '#28a745') {
+      const el = document.getElementById('msg');
+      el.style.color = color;
+      el.textContent = texto;
+      setTimeout(() => el.textContent = '', 2500);
+    }
+
+    cargarProductos();
+  </script>
+</body>
+</html>
